@@ -116,9 +116,8 @@ bash scripts/train_seq2seq_teacher.sh
 DATA_DIR=data/wmt14_de_en TEACHER=runs/teacher-wmt/best \
 bash scripts/train_translation.sh
 
-# Test: generator + original embedding/tokenizer download automatically
-DATA_DIR=data/wmt14_de_en CHECKPOINT=WMT.pt bash scripts/eval_translation.sh \
-  --metrics-json results/wmt14_metrics.json --predictions results/wmt14_predictions.jsonl
+# Test
+DATA_DIR=data/wmt14_de_en CHECKPOINT=WMT.pt bash scripts/eval_translation.sh
 ```
 
 ## 4. Summarization: XSum
@@ -135,21 +134,9 @@ bash scripts/train_seq2seq_teacher.sh
 DATA_DIR=data/xsum TEACHER=runs/teacher-xsum/best \
 bash scripts/train_summarization.sh
 
-# Test: generator + original embedding/tokenizer download automatically
-DATA_DIR=data/xsum CHECKPOINT=XSum.pt bash scripts/eval_summarization.sh \
-  --metrics-json results/xsum_metrics.json --predictions results/xsum_predictions.jsonl
+# Test
+DATA_DIR=data/xsum CHECKPOINT=XSum.pt bash scripts/eval_summarization.sh
 ```
-
-Inference uses the original task-specific token embedding matrix and tokenizer, plus one generator forward pass. The teacher Transformer is not loaded or run when using the embedding bundles. These assets are separate from `WMT.pt` / `XSum.pt`:
-
-- [WMT14 embeddings and tokenizer](https://huggingface.co/jyliuAI/Seq-Drifting/tree/main/embeddings/wmt14_de_en)
-- [XSum embeddings and tokenizer](https://huggingface.co/jyliuAI/Seq-Drifting/tree/main/embeddings/xsum)
-
-For offline evaluation, set `EMBEDDING_DIR=/path/to/task-bundle`. Alternatively, set `TEACHER=/path/to/the-original-full-task-teacher` to keep the previous loading path. A generic `gpt2` cannot replace these task-specific embeddings.
-
-Tests use the full **test** split, EMA weights, and seed 0. The embedding bundles reproduce the original teacher loading path's predictions: **16.573 BLEU** on 3,003 WMT14 examples and **24.324 / 5.158 / 19.693 ROUGE-1/2/L** on 11,333 XSum examples. Earlier training logs used validation (WMT14: 3,000 examples; XSum: first 1,000), which is a different evaluation protocol.
-
-`DECODE_MASK=legacy` preserves the previous test scripts. To explicitly restore the historical training decode mask included in a bundle, set `DECODE_MASK=training`; the corresponding full-test scores are 16.646 BLEU and 24.328 / 5.159 / 19.697 ROUGE. Metrics JSON includes the exact number of unique outputs; prediction JSONL contains every source, reference, and generated text.
 
 ## 5. Mathematical reasoning: GSM8K-Aug → SVAMP / ASDiv
 
@@ -184,30 +171,6 @@ MODEL=Qwen/Qwen2.5-0.5B BACKBONE=Qwen/Qwen2.5-0.5B bash scripts/eval_proofwriter
 ```
 
 Math/ProofWriter use five seeded runs. Set `MODEL` to the original frozen model and `BACKBONE` if its backbone path differs.
-
-## Export and upload seq2seq embeddings (maintainers)
-
-Export the **original** teachers; this does not retrain them. Each task bundle contains the raw fp32 input embedding matrix, matching tokenizer, and integrity metadata. A historical training decode mask can be included with `--training-mask /path/to/mask.npy`.
-
-```bash
-TEACHERS=/home/ningmiao/jiayu/text_drift/cond_drift_seq2seq/teachers
-EXPORT_ROOT=/home/ningmiao/jiayu/seqdrift_embedding_release
-
-python -m common.export_seq2seq_embeddings --dataset wmt14_de_en \
-  --teacher "$TEACHERS/wmt14_de_en_gpt2/best" \
-  --output-dir "$EXPORT_ROOT/wmt14_de_en"
-
-python -m common.export_seq2seq_embeddings --dataset xsum \
-  --teacher "$TEACHERS/xsum_gpt2_ext/best" \
-  --output-dir "$EXPORT_ROOT/xsum"
-
-# Uses the token saved by hf auth login / huggingface-cli login
-hf upload jyliuAI/Seq-Drifting "$EXPORT_ROOT" embeddings --repo-type model
-# Older CLI equivalent:
-# huggingface-cli upload jyliuAI/Seq-Drifting "$EXPORT_ROOT" embeddings --repo-type model
-```
-
-Upload the asset folders before publishing the code change that enables automatic downloads. No full teacher checkpoint is needed for inference with these bundles.
 
 ## Code layout
 
