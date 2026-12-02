@@ -5,6 +5,7 @@ __pycache__/
 runs/
 data/
 teachers/
+embeddings/
 *.pt
 *.bin
 *.safetensors

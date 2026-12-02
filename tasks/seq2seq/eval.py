@@ -3,6 +3,7 @@
 import argparse
 import csv
 import glob
+import json
 import os
 import re
 from pathlib import Path
@@ -10,6 +11,7 @@ from pathlib import Path
 import numpy as np
 import torch
 from common.checkpoint import load_checkpoint
+from common.seq2seq_assets import load_seq2seq_assets
 
 from models.generators import CondDriftGenerator
 from .data import build_dataset
@@ -146,6 +148,10 @@ def main():
     parser.add_argument("--dataset", choices=["wmt14_de_en", "xsum"], default="",
                         help="check that the checkpoint matches the requested task")
     parser.add_argument("--teacher", default="", help="relocated copy of the original task teacher")
+    parser.add_argument("--embedding-dir", default="",
+                        help="local embedding/tokenizer bundle or hf://owner/repo/subfolder; default downloads release assets")
+    parser.add_argument("--decode-mask", choices=["legacy", "training"], default="legacy",
+                        help="legacy preserves the previous test scripts; training uses the bundle's historical mask")
     parser.add_argument("--n", type=int, default=0,
                         help="BLEU: <=0 means all; gold diagnostics: default 2048")
     parser.add_argument("--n-show", type=int, default=8)
@@ -153,9 +159,13 @@ def main():
     parser.add_argument("--seed", type=int, default=None)
     parser.add_argument("--out", default="",
                         help="optional CSV output path for gold diagnostics")
+    parser.add_argument("--predictions", default="", help="write all generated texts to JSONL")
+    parser.add_argument("--metrics-json", default="", help="write exact evaluation metrics to JSON")
     args = parser.parse_args()
     if not args.ckpt and not args.ckpt_dir:
         parser.error("one of --ckpt or --ckpt-dir is required")
+    if args.teacher and (args.embedding_dir or args.decode_mask != "legacy"):
+        parser.error("--teacher cannot be combined with --embedding-dir or --decode-mask training")
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     paths = _checkpoint_paths(args)
@@ -183,14 +193,18 @@ def main():
     if args.eval_batch_size:
         cfg.eval_batch_size = args.eval_batch_size
 
-    frozen_teacher, tokenizer = load_qwen(
-        cfg.teacher_model, str(device), "bf16" if cfg.use_bf16 else "fp32")
-    if tokenizer.pad_token_id is None:
-        tokenizer.pad_token = tokenizer.eos_token
-    embedder = QwenEmbedder(cfg, tokenizer, device)
+    if args.teacher:
+        frozen_teacher, tokenizer = load_qwen(
+            cfg.teacher_model, str(device), "bf16" if cfg.use_bf16 else "fp32")
+        if tokenizer.pad_token_id is None:
+            tokenizer.pad_token = tokenizer.eos_token
+        embedder = QwenEmbedder(cfg, tokenizer, device)
+        load_qwen.cache_clear()
+        del frozen_teacher
+    else:
+        embedder, tokenizer = load_seq2seq_assets(
+            cfg, device, args.embedding_dir, args.decode_mask)
     cfg.embed_dim, cfg.vocab_size = embedder.H, embedder.V
-    load_qwen.cache_clear()
-    del frozen_teacher
     if device.type == "cuda":
         torch.cuda.empty_cache()
 
@@ -214,11 +228,18 @@ def main():
     dataset = build_dataset(cfg, tokenizer, args.split)
     n = len(dataset) if args.n <= 0 else args.n
     metrics, shown = run_eval(
-        gen, embedder, dataset, cfg, tokenizer, device, n, args.n_show)
+        gen, embedder, dataset, cfg, tokenizer, device, n, args.n_show,
+        predictions_path=args.predictions)
     print("[eval RESULT] " + " ".join(
         f"{key}={value:.3f}" for key, value in metrics.items()))
     for sample in shown:
         print("   " + sample.replace("\n", "\n   "))
+    if args.metrics_json:
+        output = Path(args.metrics_json)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(json.dumps({"dataset": cfg.dataset_name, "split": args.split,
+            "seed": seed, "which": args.which, "decode_mask": args.decode_mask,
+            "metrics": metrics}, indent=2) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

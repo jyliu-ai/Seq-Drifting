@@ -1,7 +1,7 @@
-"""Teacher generation manifold: its INPUT embedding matrix is the space the
-generator outputs into and decodes from, and the SAME model is the teacher.
+"""Frozen token manifolds from a teacher or an exported input embedding matrix.
 
-Loaded once and shared (lru_cache) between the embedder and teacher.
+Training shares the cached teacher with its embedder. Seq2seq inference can load
+the original matrix directly, without instantiating the teacher Transformer.
 """
 from functools import lru_cache
 from common.config import ContinuationConfig, Seq2SeqDriftConfig
@@ -60,16 +60,28 @@ def load_teacher(model_name: str, device_str: str, dtype_str: str = "bf16"):
 
 
 class FrozenEmbedder:
-    """Not an nn.Module -- a thin holder around the frozen teacher embeddings."""
+    """Not an nn.Module -- a thin holder around frozen token embeddings."""
 
-    def __init__(self, cfg, tokenizer, device):
-        model, _ = load_teacher(cfg.teacher_model, str(device),
-                             "bf16" if cfg.use_bf16 else "fp32")
+    def __init__(self, cfg, tokenizer, device, *, embedding_weight=None,
+                 decode_mask=None):
+        device = torch.device(device)
+        if embedding_weight is None:
+            model, _ = load_teacher(cfg.teacher_model, str(device),
+                                  "bf16" if cfg.use_bf16 else "fp32")
+            embedding = model.get_input_embeddings()
+        else:
+            if embedding_weight.ndim != 2 or embedding_weight.shape[0] != len(tokenizer):
+                raise ValueError("embedding rows must match the tokenizer vocabulary")
+            # Match the original teacher loader's cast BEFORE using raw embeddings
+            # for conditioning or converting to fp32 for the decoding manifold.
+            dtype = torch.bfloat16 if cfg.use_bf16 else torch.float32
+            weight = embedding_weight.detach().to(device=device, dtype=dtype)
+            embedding = nn.Embedding.from_pretrained(weight, freeze=True)
         self.device = device
         self.sphere = cfg.sphere_norm
         self.chunk = cfg.decode_chunk
         self.eos_id = tokenizer.eos_token_id
-        self._emb = model.get_input_embeddings()             # nn.Embedding (V, H), frozen
+        self._emb = embedding                              # nn.Embedding (V, H), frozen
         wte = self._emb.weight.detach().float()              # (V, H)
         self.H = wte.shape[1]
         self.V = wte.shape[0]
@@ -104,6 +116,11 @@ class FrozenEmbedder:
                 if sp:
                     forbid[list(sp)] = True
         self.forbid_mask = forbid.to(device)
+        if decode_mask is not None:
+            if decode_mask.dtype != torch.bool or tuple(decode_mask.shape) != (self.V,):
+                raise ValueError("decode mask must be a boolean vector matching the vocabulary")
+            self.forbid_mask = decode_mask.to(device)
+            print(f"  restored training decode mask: {int(self.forbid_mask.sum())}/{self.V} forbidden")
 
     def query_embeds(self, query_ids: torch.Tensor) -> torch.Tensor:
         """(B, Lq) ids -> (B, Lq, H) RAW input embeddings for generator conditioning."""

@@ -11,7 +11,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", default=os.environ.get("HF_REPO", DEFAULT_REPO))
     parser.add_argument("--revision", default=os.environ.get("HF_REVISION", "main"))
-    parser.add_argument("--include", nargs="+", default=["*.pt"], help="repository filename patterns")
+    parser.add_argument("--include", nargs="+", default=["*.pt", "embeddings/*"], help="repository filename patterns")
     args = parser.parse_args()
     print(snapshot_download(repo_id=args.repo, revision=args.revision,
                             allow_patterns=args.include))

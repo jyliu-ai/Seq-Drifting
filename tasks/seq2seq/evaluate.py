@@ -1,8 +1,10 @@
 """ELF-style task evaluation for WMT14 De-En and XSum."""
 
 import math
+import json
 import statistics
 from collections import Counter
+from pathlib import Path
 
 import torch
 
@@ -81,7 +83,7 @@ def _generator_forward(gen, query_emb, query_mask, z, cfg, device):
 
 @torch.no_grad()
 def run_eval(gen, embedder, dataset, cfg, tokenizer, device,
-             n_queries, n_show=6):
+             n_queries, n_show=6, predictions_path=None):
     was_training = gen.training
     gen.eval()
     n = min(n_queries, len(dataset))
@@ -132,6 +134,16 @@ def run_eval(gen, embedder, dataset, cfg, tokenizer, device,
 
     metrics["repeat_rate"] = sum(repeated_fourgram(ids) for ids in id_lists) / max(n, 1)
     metrics["q_distinct"] = len(set(predictions)) / max(n, 1)
+    metrics["n_unique_outputs"] = float(len(set(predictions)))
+    metrics["duplicate_excess_count"] = float(n - len(set(predictions)))
+    if predictions_path:
+        path = Path(predictions_path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("w", encoding="utf-8") as handle:
+            for index, (source, reference, prediction) in enumerate(
+                    zip(sources, references, predictions)):
+                handle.write(json.dumps({"index": index, "source": source,
+                    "reference": reference, "prediction": prediction}, ensure_ascii=False) + "\n")
 
     shown = []
     for i in range(min(n_show, n)):

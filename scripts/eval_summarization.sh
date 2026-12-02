@@ -6,7 +6,9 @@ export PYTHONUNBUFFERED=1
 export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-0}"
 EXTRA=()
 [[ -n "${TEACHER:-}" ]] && EXTRA+=(--teacher "$TEACHER")
+[[ -n "${EMBEDDING_DIR:-}" ]] && EXTRA+=(--embedding-dir "$EMBEDDING_DIR")
 python -m tasks.seq2seq.eval --ckpt "${CHECKPOINT:-XSum.pt}" --dataset xsum \
   --data-dir "${DATA_DIR:-data/xsum}" --split test \
-  --which "${WHICH:-ema}" --n "${N:-0}" --seed "${SEED:-0}" "${EXTRA[@]}" "$@"
+  --which "${WHICH:-ema}" --n "${N:-0}" --seed "${SEED:-0}" \
+  --decode-mask "${DECODE_MASK:-legacy}" "${EXTRA[@]}" "$@"
 
