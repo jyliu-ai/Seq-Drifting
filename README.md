@@ -22,7 +22,7 @@ Training uses four GPUs; testing uses one GPU and EMA weights. Set `NPROC`, `CUD
 
 **P** uses public pretrained GPT-2 (`TEACHER=gpt2`). **S** uses a frozen GPT-2 trained from scratch on the corresponding corpus (`TEACHER=/path/to/scratch-gpt2`). `TEACHER` accepts a Hugging Face model ID or a local directory containing the model and tokenizer; it is not a Seq-Drifting `.pt` file.
 
-The 128-token weights use the conditional generator at the end of unconditional warmup, with its constant visible prefix. The 1024 release uses the original unconditional generator; sequence length is read from the checkpoint.
+The 128-token P and 1024-token releases use the original unconditional generator. The 128-token S release uses the conditional generator after unconditional warmup, with its constant visible prefix. Testing detects the architecture and sequence length from the checkpoint.
 
 ### Length 128
 

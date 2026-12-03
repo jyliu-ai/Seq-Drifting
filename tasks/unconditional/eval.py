@@ -1,4 +1,4 @@
-"""Evaluate 128-token conditional warm-up weights or the original long unconditional model."""
+"""Evaluate unconditional generation checkpoints, including conditional warm-up weights."""
 import argparse
 import json
 import time
