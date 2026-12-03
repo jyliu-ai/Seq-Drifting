@@ -1,0 +1,39 @@
+{
+  "source_release": "ProofWriter V2020.12.3",
+  "source_url": "https://aristo-data-public.s3.amazonaws.com/proofwriter/proofwriter-dataset-V2020.12.3.zip",
+  "source_config": "OWA-depth-5",
+  "actual_proof_depths": [0, 1, 2, 3, 4, 5],
+  "included_labels": ["true", "false"],
+  "excluded_labels": ["unknown"],
+  "split_policy": "Preserve source train/dev/test membership",
+  "target_format": "Shortest proof candidates followed by #### true or #### false",
+  "max_proof_candidates": 8,
+  "grouping": "Whitespace-normalized question and final answer",
+  "record_order": "Ascending actual proof depth",
+  "files": {
+    "proofwriter_all_train.jsonl": {
+      "rows": 43991,
+      "groups": 39864,
+      "true_groups": 19932,
+      "false_groups": 19932,
+      "groups_per_depth": 6644,
+      "sha256": "85f51ce218b059fad14922b227e27d570d207e7fef3aee25fdce8d59c1694db1"
+    },
+    "proofwriter_all_dev.jsonl": {
+      "rows": 6317,
+      "groups": 5784,
+      "true_groups": 2892,
+      "false_groups": 2892,
+      "groups_per_depth": 964,
+      "sha256": "c563cfceebbb39c7ead9ff3fa85197219b17670d7a1f15bed5f490de57237135"
+    },
+    "proofwriter_all_test.jsonl": {
+      "rows": 12639,
+      "groups": 11376,
+      "true_groups": 5688,
+      "false_groups": 5688,
+      "groups_per_depth": 1896,
+      "sha256": "c1c5410eabf2e901332bab1998abb4a55db68266d9f77b94f783f5a82249a226"
+    }
+  }
+}

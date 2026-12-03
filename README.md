@@ -160,6 +160,18 @@ bash scripts/eval_math.sh
 
 ## 6. Logical reasoning: ProofWriter
 
+We use the binary (true/false) subset of the OWA-depth-5 configuration from AI2's [ProofWriter V2020.12.3 release](https://aristo-data-public.s3.amazonaws.com/proofwriter/proofwriter-dataset-V2020.12.3.zip), also available through the third-party [ProofWriter source mirror](https://huggingface.co/datasets/arqa39/proofwriter-source). This configuration already contains true/false questions with actual proof depths D0-D5. We combine these actual depths within each split, preserve the original train/dev/test membership, and exclude unknown-labeled examples from all three splits.
+
+The prepared files are included in `data/`:
+
+| Split | File | Question/label groups | JSONL records |
+| --- | --- | ---: | ---: |
+| Train | `proofwriter_all_train.jsonl` | 39,864 | 43,991 |
+| Dev | `proofwriter_all_dev.jsonl` | 5,784 | 6,317 |
+| Test | `proofwriter_all_test.jsonl` | 11,376 | 12,639 |
+
+Each input contains the theory, query, and a proof-generation instruction. Targets contain a shortest proof followed by `#### true` or `#### false`, with up to eight distinct shortest proof candidates per question. Multiple candidate records are grouped for training and evaluation, so record counts differ from question counts. Preprocessing metadata and checksums are in [`data/proofwriter_manifest.json`](data/proofwriter_manifest.json).
+
 ```bash
 # Train
 TRAIN_JSON=data/proofwriter_all_train.jsonl EVAL_JSON=data/proofwriter_all_dev.jsonl \

@@ -3,7 +3,11 @@ __pycache__/
 .venv/
 *.egg-info/
 runs/
-data/
+/data/*
+!/data/proofwriter_all_train.jsonl
+!/data/proofwriter_all_dev.jsonl
+!/data/proofwriter_all_test.jsonl
+!/data/proofwriter_manifest.json
 teachers/
 embeddings/
 *.pt
